@@ -1,0 +1,45 @@
+﻿# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build outputs
+dist/
+build/
+coverage/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded files and private records
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Local sample documents
+sample-data/private/
+sample-data/uploads/
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.temp
