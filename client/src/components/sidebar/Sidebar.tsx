@@ -7,6 +7,7 @@ import {
   Settings,
   Scale,
 } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import type { PageName } from '../../App'
 
 interface SidebarProps {
@@ -27,6 +28,7 @@ const navigation = [
       { label: 'Case Management', icon: FolderKanban },
       { label: 'Document Routing', icon: Workflow },
       { label: 'Legal Document Search', icon: Search },
+      { label: 'Document Management', icon: FileText },
     ],
   },
   {
@@ -72,6 +74,7 @@ export default function Sidebar({
                   item.label === 'Dashboard' ||
                   item.label === 'Case Management' ||
                   item.label === 'Document Routing' ||
+                  item.label === 'Document Management' ||
                   item.label === 'Legal Document Search'
 
                 const active = item.label === currentPage

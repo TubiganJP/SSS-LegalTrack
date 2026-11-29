@@ -10,10 +10,9 @@ import {
   Tag,
   Link as LinkIcon,
 } from 'lucide-react'
-import {
-  initialDocuments,
-  type LegalDocument,
-  type DocumentCategory,
+import type {
+  LegalDocument,
+  DocumentCategory,
 } from '../types/legalDocument'
 
 const categories: Array<'All' | DocumentCategory> = [
@@ -25,8 +24,13 @@ const categories: Array<'All' | DocumentCategory> = [
   'Other',
 ]
 
-export default function LegalDocumentSearch() {
-  const [documents] = useState<LegalDocument[]>(initialDocuments)
+interface LegalDocumentSearchProps {
+  documents: LegalDocument[]
+}
+
+export default function LegalDocumentSearch({
+  documents,
+}: LegalDocumentSearchProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [selectedDocument, setSelectedDocument] =

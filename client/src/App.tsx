@@ -7,16 +7,25 @@ import { initialCases } from './types/legalCase'
 import type { LegalCase } from './types/legalCase'
 import DocumentRouting from './pages/DocumentRouting'
 import LegalDocumentSearch from './pages/LegalDocumentSearch'
+import {
+  initialDocuments,
+  type LegalDocument,
+} from './types/legalDocument'
+import DocumentManagement from './pages/DocumentManagement'
 
 export type PageName =
   | 'Dashboard'
   | 'Case Management'
   | 'Document Routing'
   | 'Legal Document Search'
+  | 'Document Management'
 
 function App() {
   const [currentPage, setCurrentPage] =
     useState<PageName>('Dashboard')
+
+  const [documents, setDocuments] =
+  useState<LegalDocument[]>(initialDocuments)
 
   const [cases, setCases] =
     useState<LegalCase[]>(initialCases)
@@ -34,14 +43,25 @@ function App() {
           setCases={setCases}
         />
       )}
+
       {currentPage === 'Document Routing' && (
         <DocumentRouting
           cases={cases}
           setCases={setCases}
         />
       )}
+
       {currentPage === 'Legal Document Search' && (
-        <LegalDocumentSearch />
+        <LegalDocumentSearch
+          documents={documents}
+        />
+      )}
+      {currentPage === 'Document Management' && (
+        <DocumentManagement
+          documents={documents}
+          setDocuments={setDocuments}
+          cases={cases}
+        />
       )}
     </DashboardLayout>
   )
