@@ -6,11 +6,13 @@ import CaseManagement from './pages/CaseManagement'
 import { initialCases } from './types/legalCase'
 import type { LegalCase } from './types/legalCase'
 import DocumentRouting from './pages/DocumentRouting'
+import LegalDocumentSearch from './pages/LegalDocumentSearch'
 
 export type PageName =
   | 'Dashboard'
   | 'Case Management'
   | 'Document Routing'
+  | 'Legal Document Search'
 
 function App() {
   const [currentPage, setCurrentPage] =
@@ -37,6 +39,9 @@ function App() {
           cases={cases}
           setCases={setCases}
         />
+      )}
+      {currentPage === 'Legal Document Search' && (
+        <LegalDocumentSearch />
       )}
     </DashboardLayout>
   )

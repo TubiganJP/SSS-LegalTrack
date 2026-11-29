@@ -71,7 +71,8 @@ export default function Sidebar({
                 const isSupported =
                   item.label === 'Dashboard' ||
                   item.label === 'Case Management' ||
-                  item.label === 'Document Routing'
+                  item.label === 'Document Routing' ||
+                  item.label === 'Legal Document Search'
 
                 const active = item.label === currentPage
 
