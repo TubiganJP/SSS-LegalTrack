@@ -12,10 +12,16 @@ import {
   Building2,
 } from 'lucide-react'
 import type { LegalCase } from '../types/legalCase'
+import type {
+  LegalDocument,
+  DocumentReviewStatus,
+} from '../types/legalDocument'
 
 interface DocumentRoutingProps {
   cases: LegalCase[]
   setCases: React.Dispatch<React.SetStateAction<LegalCase[]>>
+  documents: LegalDocument[]
+  setDocuments: React.Dispatch<React.SetStateAction<LegalDocument[]>>
 }
 
 const offices = ['AO', 'Clerk', 'EDMD', 'Lawyer']
@@ -37,11 +43,15 @@ const statusColors: Record<string, string> = {
 export default function DocumentRouting({
   cases,
   setCases,
+  documents,
+  setDocuments,
 }: DocumentRoutingProps) {
   const [selectedId, setSelectedId] = useState(
     cases[0]?.id || '',
   )
   const [remarks, setRemarks] = useState('')
+  const [documentRemarksDrafts, setDocumentRemarksDrafts] =
+    useState<Record<string, string>>({})
 
   const selectedCase =
     cases.find((item) => item.id === selectedId) || cases[0]
@@ -87,6 +97,31 @@ export default function DocumentRouting({
       default:
         return null
     }
+  }
+
+  const handleDocumentStatusUpdate = (
+    documentId: string,
+    reviewStatus: DocumentReviewStatus,
+  ) => {
+    setDocuments((previousDocuments) =>
+      previousDocuments.map((document) =>
+        document.id === documentId
+          ? { ...document, reviewStatus }
+          : document,
+      ),
+    )
+  }
+
+  const handleDocumentRemarksSave = (documentId: string) => {
+    const remarksToSave = documentRemarksDrafts[documentId] ?? ''
+
+    setDocuments((previousDocuments) =>
+      previousDocuments.map((document) =>
+        document.id === documentId
+          ? { ...document, reviewRemarks: remarksToSave.trim() }
+          : document,
+      ),
+    )
   }
 
   const handleRoutingAction = (
@@ -199,6 +234,21 @@ export default function DocumentRouting({
   const canReturn =
     selectedCase.status !== 'Completed' &&
     getPreviousOffice(selectedCase) !== null
+
+  const relatedDocuments = documents.filter(
+    (document) => document.relatedCaseId === selectedCase.id,
+  )
+
+  const documentsNeedingCorrection = relatedDocuments.filter(
+    (document) => document.reviewStatus === 'For Correction',
+  )
+
+  const reviewStatusStyles: Record<DocumentReviewStatus, string> = {
+    Submitted: 'bg-slate-100 text-slate-700',
+    'For Review': 'bg-amber-50 text-amber-700',
+    'For Correction': 'bg-red-50 text-red-700',
+    Verified: 'bg-emerald-50 text-emerald-700',
+  }
 
   return (
     <div className="space-y-7">
@@ -386,6 +436,156 @@ export default function DocumentRouting({
                   : `Currently assigned to ${officeLabels[selectedCase.assignedTo] || selectedCase.assignedTo}.`}
               </p>
             </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="font-semibold text-slate-900">
+                  Related Documents
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Review documents registered for this case.
+                </p>
+              </div>
+
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                {relatedDocuments.length} document(s)
+              </span>
+            </div>
+
+            {documentsNeedingCorrection.length > 0 && (
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
+                <AlertCircle
+                  size={18}
+                  className="mt-0.5 shrink-0 text-red-700"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-red-800">
+                    {documentsNeedingCorrection.length} document(s) need correction
+                  </p>
+                  <p className="mt-1 text-xs text-red-700">
+                    Review the correction remarks below. You may still forward the case,
+                    but this warning will remain until the document statuses are updated.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {relatedDocuments.length === 0 ? (
+              <div className="mt-4 rounded-lg border border-dashed border-slate-300 p-6 text-center">
+                <FileText
+                  size={28}
+                  className="mx-auto text-slate-300"
+                />
+                <p className="mt-2 text-sm font-medium text-slate-600">
+                  No related documents found
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Register a document in Document Management and associate it with this case.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {relatedDocuments.map((document) => {
+                  const status = document.reviewStatus || 'Submitted'
+
+                  return (
+                    <div
+                      key={document.id}
+                      className="rounded-xl border border-slate-200 p-4"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
+                            <FileText size={20} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-800">
+                              {document.title}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {document.fileName}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-400">
+                              {document.referenceNumber} · {document.category}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${reviewStatusStyles[status]}`}
+                        >
+                          {status}
+                        </span>
+                      </div>
+
+                      <div className="mt-4">
+                        <label
+                          htmlFor={`review-status-${document.id}`}
+                          className="mb-1.5 block text-xs font-medium text-slate-600"
+                        >
+                          Update Review Status
+                        </label>
+                        <select
+                          id={`review-status-${document.id}`}
+                          value={status}
+                          onChange={(event) =>
+                            handleDocumentStatusUpdate(
+                              document.id,
+                              event.target.value as DocumentReviewStatus,
+                            )
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+                        >
+                          <option value="Submitted">Submitted</option>
+                          <option value="For Review">For Review</option>
+                          <option value="For Correction">For Correction</option>
+                          <option value="Verified">Verified</option>
+                        </select>
+                      </div>
+
+                      <div className="mt-3">
+                        <label
+                          htmlFor={`review-remarks-${document.id}`}
+                          className="mb-1.5 block text-xs font-medium text-slate-600"
+                        >
+                          Correction / Review Remarks
+                        </label>
+                        <textarea
+                          id={`review-remarks-${document.id}`}
+                          rows={2}
+                          value={
+                            documentRemarksDrafts[document.id] ??
+                            document.reviewRemarks ??
+                            ''
+                          }
+                          onChange={(event) =>
+                            setDocumentRemarksDrafts((previous) => ({
+                              ...previous,
+                              [document.id]: event.target.value,
+                            }))
+                          }
+                          placeholder="Enter review remarks or correction instructions..."
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                        />
+                        <div className="mt-2 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDocumentRemarksSave(document.id)
+                            }
+                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            Save Remarks
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">

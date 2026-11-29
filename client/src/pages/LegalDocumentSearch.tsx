@@ -74,6 +74,17 @@ export default function LegalDocumentSearch({
     return styles[category]
   }
 
+  const getReviewStatusStyle = (status: string) => {
+    const styles: Record<string, string> = {
+      Submitted: 'bg-slate-100 text-slate-700',
+      'For Review': 'bg-amber-50 text-amber-700',
+      'For Correction': 'bg-red-50 text-red-700',
+      Verified: 'bg-emerald-50 text-emerald-700',
+    }
+
+    return styles[status] ?? 'bg-slate-100 text-slate-700'
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -156,6 +167,7 @@ export default function LegalDocumentSearch({
                   <th className="px-5 py-3 font-semibold">Category</th>
                   <th className="px-5 py-3 font-semibold">Reference No.</th>
                   <th className="px-5 py-3 font-semibold">Date Uploaded</th>
+                  <th className="px-5 py-3 font-semibold">Review Status</th>
                   <th className="px-5 py-3 text-right font-semibold">
                     Action
                   </th>
@@ -206,6 +218,20 @@ export default function LegalDocumentSearch({
                         month: 'short',
                         day: 'numeric',
                       })}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      {(() => {
+                        const status = document.reviewStatus || 'Submitted'
+
+                        return (
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium ${getReviewStatusStyle(status)}`}
+                          >
+                            {status}
+                          </span>
+                        )
+                      })()}
                     </td>
 
                     <td className="px-5 py-4 text-right">
@@ -312,6 +338,34 @@ export default function LegalDocumentSearch({
                     {selectedDocument.fileName}
                   </p>
                 </div>
+              </div>
+
+              <div className="rounded-lg border border-gray-200 p-4">
+                <p className="text-xs font-medium text-gray-500">
+                  Document Review Status
+                </p>
+                {(() => {
+                  const status = selectedDocument.reviewStatus || 'Submitted'
+
+                  return (
+                    <span
+                      className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getReviewStatusStyle(status)}`}
+                    >
+                      {status}
+                    </span>
+                  )
+                })()}
+
+                {selectedDocument.reviewRemarks && (
+                  <div className="mt-3 rounded-lg bg-red-50 p-3">
+                    <p className="text-xs font-semibold text-red-700">
+                      Review Remarks
+                    </p>
+                    <p className="mt-1 text-sm text-red-600">
+                      {selectedDocument.reviewRemarks}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div>

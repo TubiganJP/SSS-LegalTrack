@@ -75,6 +75,7 @@ export default function Sidebar({
                   item.label === 'Case Management' ||
                   item.label === 'Document Routing' ||
                   item.label === 'Document Management' ||
+                  item.label === 'Reports & Analytics' ||
                   item.label === 'Legal Document Search'
 
                 const active = item.label === currentPage

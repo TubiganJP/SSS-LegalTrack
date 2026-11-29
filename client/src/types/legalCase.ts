@@ -39,6 +39,10 @@ export const initialCases: LegalCase[] = [
     dateFiled: 'Nov 27, 2026',
     description:
       'A sample case for reviewing employer compliance documents and related requirements.',
+    requirements: [
+      'Application Form',
+      'Supporting Documents',
+    ],
   },
   {
     id: 'LEG-2026-0002',
@@ -49,6 +53,10 @@ export const initialCases: LegalCase[] = [
     dateFiled: 'Nov 26, 2026',
     description:
       'A sample request requiring legal evaluation and preparation of an opinion.',
+    requirements: [
+      'Application Form',
+      'Other Attachments',
+    ],
   },
   {
     id: 'LEG-2026-0003',
@@ -59,6 +67,10 @@ export const initialCases: LegalCase[] = [
     dateFiled: 'Nov 25, 2026',
     description:
       'A sample application returned for correction due to incomplete documentation.',
+    requirements: [
+      'Application Form',
+      'Employer Records',
+    ],
   },
   {
     id: 'LEG-2026-0004',
@@ -69,6 +81,12 @@ export const initialCases: LegalCase[] = [
     dateFiled: 'Nov 24, 2026',
     description:
       'A sample employer application that has completed the review process.',
+    requirements: [
+      'Application Form',
+      'Supporting Documents',
+      'Employer Records',
+      'Other Attachments',
+    ],
   },
   {
     id: 'LEG-2026-0005',
@@ -79,5 +97,6 @@ export const initialCases: LegalCase[] = [
     dateFiled: 'Nov 22, 2026',
     description:
       'A sample case awaiting initial document verification.',
+    requirements: [],
   },
 ]

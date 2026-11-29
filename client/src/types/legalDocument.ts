@@ -6,6 +6,11 @@ export type DocumentCategory =
   | 'Case Document'
   | 'Other'
 
+export type DocumentReviewStatus =
+  | 'Submitted'
+  | 'For Review'
+  | 'For Correction'
+  | 'Verified'
 export interface LegalDocument {
   id: string
   title: string
@@ -20,6 +25,8 @@ export interface LegalDocument {
   fileType: string
   fileSize: string
   content: string
+  reviewStatus?: DocumentReviewStatus
+  reviewRemarks?: string
 }
 
 export const initialDocuments: LegalDocument[] = [
@@ -36,7 +43,9 @@ export const initialDocuments: LegalDocument[] = [
     fileName: 'employer-compliance-guidelines.pdf',
     fileType: 'PDF',
     fileSize: '1.2 MB',
-    content: 'This sample memorandum outlines the general procedures for reviewing employer compliance matters.'
+    content: 'This sample memorandum outlines the general procedures for reviewing employer compliance matters.',
+    reviewStatus: 'For Correction',
+    reviewRemarks: 'Please review the documentary requirements.',
   },
   {
     id: 'DOC-2026-0002',
@@ -51,7 +60,8 @@ export const initialDocuments: LegalDocument[] = [
     fileName: 'documentary-requirements-opinion.pdf',
     fileType: 'PDF',
     fileSize: '850 KB',
-    content: 'This fictional legal opinion discusses the evaluation of documentary requirements.'
+    content: 'This fictional legal opinion discusses the evaluation of documentary requirements.',
+    reviewStatus: 'For Review',
   },
   {
     id: 'DOC-2026-0003',
@@ -65,7 +75,8 @@ export const initialDocuments: LegalDocument[] = [
     fileName: 'document-verification-procedures.pdf',
     fileType: 'PDF',
     fileSize: '960 KB',
-    content: 'This fictional circular provides general reference procedures for document verification.'
+    content: 'This fictional circular provides general reference procedures for document verification.',
+    reviewStatus: 'Verified',
   },
   {
     id: 'DOC-2026-0004',
@@ -80,7 +91,8 @@ export const initialDocuments: LegalDocument[] = [
     fileName: 'employer-application-documents.pdf',
     fileType: 'PDF',
     fileSize: '2.1 MB',
-    content: 'This fictional record contains sample information about an employer application.'
+    content: 'This fictional record contains sample information about an employer application.',
+    reviewStatus: 'Verified',
   },
   {
     id: 'DOC-2026-0005',
@@ -94,6 +106,8 @@ export const initialDocuments: LegalDocument[] = [
     fileName: 'records-assessment.pdf',
     fileType: 'PDF',
     fileSize: '1.5 MB',
-    content: 'This sample memorandum describes general records assessment and evaluation procedures.'
+    content: 'This sample memorandum describes general records assessment and evaluation procedures.',
+    reviewStatus: 'For Correction',
+    reviewRemarks: 'Please review the documentary requirements.'
   }
 ]
