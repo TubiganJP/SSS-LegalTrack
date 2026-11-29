@@ -1,4 +1,3 @@
-
 import {
   LayoutDashboard,
   FolderKanban,
@@ -7,8 +6,13 @@ import {
   ChartNoAxesCombined,
   Settings,
   Scale,
-  PanelLeftClose,
 } from 'lucide-react'
+import type { PageName } from '../../App'
+
+interface SidebarProps {
+  currentPage: PageName
+  onNavigate: (page: PageName) => void
+}
 
 const navigation = [
   {
@@ -33,7 +37,10 @@ const navigation = [
   },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({
+  currentPage,
+  onNavigate,
+}: SidebarProps) {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-slate-200 bg-white">
       <div className="flex h-20 items-center gap-3 border-b border-slate-200 px-6">
@@ -61,15 +68,28 @@ export default function Sidebar() {
             <div className="space-y-1">
               {section.items.map((item) => {
                 const Icon = item.icon
-                const active = item.label === 'Dashboard'
+                const isSupported =
+                  item.label === 'Dashboard' ||
+                  item.label === 'Case Management' ||
+                  item.label === 'Document Routing'
+
+                const active = item.label === currentPage
 
                 return (
                   <button
                     key={item.label}
+                    disabled={!isSupported}
+                    onClick={() => {
+                      if (isSupported) {
+                        onNavigate(item.label as PageName)
+                      }
+                    }}
                     className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${
                       active
                         ? 'bg-blue-900 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        : isSupported
+                          ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          : 'cursor-not-allowed text-slate-300'
                     }`}
                   >
                     <Icon size={19} />
@@ -83,10 +103,10 @@ export default function Sidebar() {
       </nav>
 
       <div className="border-t border-slate-200 p-4">
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-600 hover:bg-slate-100">
+        <div className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-400">
           <Settings size={19} />
           Settings
-        </button>
+        </div>
 
         <div className="mt-4 flex items-center gap-3 border-t border-slate-100 px-2 pt-4">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-900">
