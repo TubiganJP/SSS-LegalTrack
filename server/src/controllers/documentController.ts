@@ -9,7 +9,27 @@ import {
   type DocumentCategory,
   type DocumentReviewStatus,
 } from '../services/documentService.js'
+import { access, unlink } from 'node:fs/promises'
+import { relative, resolve, sep } from 'node:path'
+const removeUploadedFile = async (
+  filePath?: string,
+): Promise<void> => {
+  if (!filePath) return
 
+  try {
+    await unlink(filePath)
+  } catch (error) {
+    console.error('Unable to remove uploaded file:', error)
+  }
+}
+type RequestWithFile = Request & {
+  file?: {
+    originalname: string
+    mimetype: string
+    size: number
+    path: string
+  }
+}
 export const fetchAllDocuments = async (
   _req: Request,
   res: Response,
@@ -73,10 +93,99 @@ export const fetchDocumentById = async (
   }
 }
 
-export const registerDocument = async (
+export const fetchDocumentFile = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
+  try {
+    const documentId = Array.isArray(req.params.id)
+      ? req.params.id[0]
+      : req.params.id
+
+    if (!documentId) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid document ID.',
+      })
+      return
+    }
+
+    const document = await getDocumentById(documentId)
+
+    if (!document) {
+      res.status(404).json({
+        success: false,
+        message: 'Document not found.',
+      })
+      return
+    }
+
+    if (!document.storagePath) {
+      res.status(404).json({
+        success: false,
+        message: 'No uploaded file is associated with this document.',
+      })
+      return
+    }
+
+    const uploadsDirectory = resolve(
+      process.cwd(),
+      'uploads',
+      'documents',
+    )
+
+    const filePath = resolve(
+      process.cwd(),
+      document.storagePath,
+    )
+
+    // Prevent paths outside the document upload directory.
+    if (!filePath.startsWith(uploadsDirectory + sep)) {
+      res.status(403).json({
+        success: false,
+        message: 'Invalid document file path.',
+      })
+      return
+    }
+
+    await access(filePath)
+
+    const shouldDownload = req.query.download === 'true'
+
+    if (shouldDownload) {
+      res.download(filePath, document.fileName)
+    } else {
+      res.sendFile(filePath)
+    }
+  } catch (error) {
+    console.error('Error retrieving document file:', error)
+
+    res.status(404).json({
+      success: false,
+      message: 'Document file not found or unavailable.',
+    })
+  }
+}
+
+
+export const registerDocument = async (
+  req: RequestWithFile,
+  res: Response,
+): Promise<void> => {
+  const uploadedFile = req.file
+
+  const rejectRequest = async (
+    status: number,
+    message: string,
+  ): Promise<void> => {
+    await removeUploadedFile(uploadedFile?.path)
+
+    res.status(status).json({
+      success: false,
+      message,
+    })
+  }
+
   try {
     const {
       id,
@@ -86,15 +195,16 @@ export const registerDocument = async (
       dateUploaded,
       uploadedBy,
       description,
-      keywords,
       relatedCaseId,
-      fileName,
-      fileType,
-      fileSize,
       content,
       reviewStatus,
       reviewRemarks,
     } = req.body
+
+    if (!uploadedFile) {
+      await rejectRequest(400, 'Please upload a document file.')
+      return
+    }
 
     const validCategories: DocumentCategory[] = [
       'Memorandum',
@@ -116,70 +226,64 @@ export const registerDocument = async (
       typeof title !== 'string' || !title.trim() ||
       typeof category !== 'string' ||
       typeof referenceNumber !== 'string' || !referenceNumber.trim() ||
-      typeof uploadedBy !== 'string' || !uploadedBy.trim() ||
-      typeof fileName !== 'string' || !fileName.trim() ||
-      typeof fileType !== 'string' || !fileType.trim() ||
-      typeof fileSize !== 'string' || !fileSize.trim()
+      typeof uploadedBy !== 'string' || !uploadedBy.trim()
     ) {
-      res.status(400).json({
-        success: false,
-        message: 'Missing or invalid required document information.',
-      })
+      await rejectRequest(
+        400,
+        'Missing or invalid required document information.',
+      )
       return
     }
 
     if (!validCategories.includes(category as DocumentCategory)) {
-      res.status(400).json({
-        success: false,
-        message: 'Invalid document category.',
-      })
+      await rejectRequest(400, 'Invalid document category.')
       return
     }
 
     if (
       reviewStatus !== undefined &&
-      (
-        typeof reviewStatus !== 'string' ||
-        !validReviewStatuses.includes(
-          reviewStatus as DocumentReviewStatus,
-        )
+      !validReviewStatuses.includes(
+        reviewStatus as DocumentReviewStatus,
       )
     ) {
-      res.status(400).json({
-        success: false,
-        message: 'Invalid document review status.',
-      })
+      await rejectRequest(400, 'Invalid document review status.')
       return
     }
 
-    if (
-      keywords !== undefined &&
-      (
-        !Array.isArray(keywords) ||
-        keywords.some(
+    let parsedKeywords: string[] = []
+
+    if (req.body.keywords !== undefined) {
+      try {
+        parsedKeywords =
+          typeof req.body.keywords === 'string'
+            ? JSON.parse(req.body.keywords)
+            : req.body.keywords
+      } catch {
+        await rejectRequest(400, 'Invalid keywords format.')
+        return
+      }
+
+      if (
+        !Array.isArray(parsedKeywords) ||
+        parsedKeywords.some(
           (keyword: unknown) => typeof keyword !== 'string',
         )
-      )
-    ) {
-      res.status(400).json({
-        success: false,
-        message: 'Keywords must be an array of strings.',
-      })
-      return
+      ) {
+        await rejectRequest(
+          400,
+          'Keywords must be an array of strings.',
+        )
+        return
+      }
     }
 
     if (
       relatedCaseId !== undefined &&
       relatedCaseId !== null &&
-      (
-        typeof relatedCaseId !== 'string' ||
-        !relatedCaseId.trim()
-      )
+      relatedCaseId !== '' &&
+      typeof relatedCaseId !== 'string'
     ) {
-      res.status(400).json({
-        success: false,
-        message: 'Invalid related case ID.',
-      })
+      await rejectRequest(400, 'Invalid related case ID.')
       return
     }
 
@@ -190,12 +294,17 @@ export const registerDocument = async (
         !/^\d{4}-\d{2}-\d{2}$/.test(dateUploaded)
       )
     ) {
-      res.status(400).json({
-        success: false,
-        message: 'Invalid document upload date. Use YYYY-MM-DD.',
-      })
+      await rejectRequest(
+        400,
+        'Invalid document upload date. Use YYYY-MM-DD.',
+      )
       return
     }
+
+    const storagePath = relative(
+      process.cwd(),
+      uploadedFile.path,
+    ).replace(/\\/g, '/')
 
     const document = await createDocument({
       id,
@@ -205,11 +314,12 @@ export const registerDocument = async (
       dateUploaded,
       uploadedBy,
       description,
-      keywords,
-      relatedCaseId,
-      fileName,
-      fileType,
-      fileSize,
+      keywords: parsedKeywords,
+      relatedCaseId: relatedCaseId || null,
+      fileName: uploadedFile.originalname,
+      fileType: uploadedFile.mimetype,
+      fileSize: `${(uploadedFile.size / 1024).toFixed(2)} KB`,
+      storagePath,
       content,
       reviewStatus: reviewStatus as DocumentReviewStatus | undefined,
       reviewRemarks,
@@ -221,6 +331,8 @@ export const registerDocument = async (
       data: document,
     })
   } catch (error) {
+    await removeUploadedFile(uploadedFile?.path)
+
     console.error('Error registering document:', error)
 
     res.status(500).json({
@@ -229,6 +341,7 @@ export const registerDocument = async (
     })
   }
 }
+
 
 export const searchAllDocuments = async (
   req: Request,

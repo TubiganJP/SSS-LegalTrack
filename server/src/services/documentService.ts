@@ -27,6 +27,7 @@ export interface DocumentRecord {
   fileName: string
   fileType: string
   fileSize: string
+  storagePath: string | null
   content: string
   reviewStatus: DocumentReviewStatus
   reviewRemarks: string | null
@@ -45,6 +46,7 @@ export interface CreateDocumentInput {
   fileName: string
   fileType: string
   fileSize: string
+  storagePath?: string | null
   content?: string
   reviewStatus?: DocumentReviewStatus
   reviewRemarks?: string | null
@@ -64,6 +66,7 @@ const documentSelectQuery = `
     file_name AS "fileName",
     file_type AS "fileType",
     file_size AS "fileSize",
+    storage_path AS "storagePath",
     COALESCE(extracted_text, '') AS content,
     review_status AS "reviewStatus",
     review_remarks AS "reviewRemarks"
@@ -98,7 +101,7 @@ export const getDocumentById = async (
 export const createDocument = async (
   input: CreateDocumentInput,
 ): Promise<DocumentRecord> => {
-  await pool.query(
+    await pool.query(
     `
       INSERT INTO documents (
         document_id,
@@ -113,6 +116,7 @@ export const createDocument = async (
         file_name,
         file_type,
         file_size,
+        storage_path,
         extracted_text,
         review_status,
         review_remarks
@@ -121,7 +125,8 @@ export const createDocument = async (
         $1, $2, $3, $4,
         COALESCE($5::date, CURRENT_DATE),
         $6, $7, $8, $9,
-        $10, $11, $12, $13, $14, $15
+        $10, $11, $12, $13,
+        $14, $15, $16
       )
     `,
     [
@@ -137,6 +142,7 @@ export const createDocument = async (
       input.fileName,
       input.fileType,
       input.fileSize,
+      input.storagePath ?? null,
       input.content ?? null,
       input.reviewStatus ?? 'Submitted',
       input.reviewRemarks ?? null,

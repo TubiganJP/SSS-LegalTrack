@@ -16,6 +16,8 @@ import type {
   LegalDocument,
   DocumentReviewStatus,
 } from '../types/legalDocument'
+import api from '../services/api'
+import { fetchCases } from '../services/legalTrackApi'
 
 interface DocumentRoutingProps {
   cases: LegalCase[]
@@ -124,94 +126,93 @@ export default function DocumentRouting({
     )
   }
 
-  const handleRoutingAction = (
-    action: 'forward' | 'return' | 'complete',
-  ) => {
-    if (!selectedCase) return
+ 
+const handleRoutingAction = async (
+  action: 'forward' | 'return' | 'complete',
+) => {
+  if (!selectedCase) return
 
-    let nextOffice = selectedCase.assignedTo
-    let nextStatus: LegalCase['status'] = 'Under Review'
-    let nextStage = selectedCase.routingStage || 'Initial Review'
-    let actionRemarks = remarks.trim()
+  let nextOffice = selectedCase.assignedTo
+  let nextStatus: LegalCase['status'] = 'Under Review'
+  let nextStage = selectedCase.routingStage || 'Initial Review'
+  let actionRemarks = remarks.trim()
 
-    if (action === 'forward') {
-      nextOffice = getNextOffice(selectedCase)
+  if (action === 'forward') {
+    nextOffice = getNextOffice(selectedCase)
 
-      if (selectedCase.assignedTo === 'AO') {
-        nextStage = 'Initial Review'
-      } else if (
-        selectedCase.assignedTo === 'EDMD' &&
-        selectedCase.routingStage !== 'DL Service'
-      ) {
-        nextStage = 'DL Preparation'
-      } else if (selectedCase.assignedTo === 'Lawyer') {
-        nextStage = 'DL Service'
-      }
-
-      nextStatus = 'Pending'
-
-      if (!actionRemarks) {
-        actionRemarks = `Case forwarded to ${officeLabels[nextOffice]}.`
-      }
-    }
-
-    if (action === 'return') {
-      const previousOffice = getPreviousOffice(selectedCase)
-
-      if (!previousOffice) return
-
-      nextOffice = previousOffice
-      nextStatus = 'For Correction'
-
-      if (!actionRemarks) {
-        actionRemarks = `Case returned to ${officeLabels[nextOffice]} for correction.`
-      }
-    }
-
-    if (action === 'complete') {
-      if (
-        selectedCase.assignedTo !== 'EDMD' ||
-        selectedCase.routingStage !== 'DL Service'
-      ) {
-        return
-      }
-
-      nextStatus = 'Completed'
+    if (selectedCase.assignedTo === 'AO') {
+      nextStage = 'Initial Review'
+    } else if (
+      selectedCase.assignedTo === 'EDMD' &&
+      selectedCase.routingStage !== 'DL Service'
+    ) {
+      nextStage = 'DL Preparation'
+    } else if (selectedCase.assignedTo === 'Lawyer') {
       nextStage = 'DL Service'
-
-      if (!actionRemarks) {
-        actionRemarks = 'DL service and subsequent processing completed.'
-      }
     }
 
-    const historyEntry = {
-      id: crypto.randomUUID(),
+    nextStatus = 'Pending'
+
+    if (!actionRemarks) {
+      actionRemarks = `Case forwarded to ${officeLabels[nextOffice]}.`
+    }
+  }
+
+  if (action === 'return') {
+    const previousOffice = getPreviousOffice(selectedCase)
+
+    if (!previousOffice) return
+
+    nextOffice = previousOffice
+    nextStatus = 'For Correction'
+
+    if (!actionRemarks) {
+      actionRemarks = `Case returned to ${officeLabels[nextOffice]} for correction.`
+    }
+  }
+
+  if (action === 'complete') {
+    if (
+      selectedCase.assignedTo !== 'EDMD' ||
+      selectedCase.routingStage !== 'DL Service'
+    ) {
+      return
+    }
+
+    nextStatus = 'Completed'
+    nextStage = 'DL Service'
+
+    if (!actionRemarks) {
+      actionRemarks =
+        'DL service and subsequent processing completed.'
+    }
+  }
+
+  try {
+    // Save the routing action to PostgreSQL.
+    await api.put(`/cases/${selectedCase.id}/status`, {
       status: nextStatus,
-      office: nextOffice,
-      date: new Date().toLocaleString(),
+      assignedTo: nextOffice,
+      routingStage: nextStage,
       remarks: actionRemarks,
-    }
+    })
 
-    setCases((previousCases) =>
-      previousCases.map((item) =>
-        item.id === selectedCase.id
-          ? {
-              ...item,
-              assignedTo: nextOffice,
-              status: nextStatus,
-              routingStage: nextStage,
-              remarks: actionRemarks,
-              history: [
-                ...(item.history || []),
-                historyEntry,
-              ],
-            }
-          : item,
-      ),
-    )
+    // Reload cases and processing history from the database.
+    const updatedCases = await fetchCases()
+    setCases(updatedCases)
 
     setRemarks('')
+
+    alert('Case routing action successfully saved!')
+  } catch (error) {
+    console.error('Case routing update failed:', error)
+
+    alert(
+      'Unable to save the routing action. Please check the backend server and try again.',
+    )
   }
+}
+
 
   if (!selectedCase) {
     return (

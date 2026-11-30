@@ -14,7 +14,6 @@ import {
 } from 'lucide-react'
 import type {
   CaseStatus,
-  CaseHistory,
   LegalCase,
 } from '../types/legalCase'
 import type {
@@ -22,7 +21,10 @@ import type {
   DocumentReviewStatus,
 } from '../types/legalDocument'
 import api from '../services/api'
-import { fetchCases } from '../services/legalTrackApi'
+import {
+  fetchCases,
+  fetchDocuments,
+} from '../services/legalTrackApi'
 
 
 
@@ -227,18 +229,27 @@ export default function CaseManagement({
 }
 
 
-  const handleDocumentReviewUpdate = (
-    documentId: string,
-    reviewStatus: DocumentReviewStatus,
-  ) => {
-    setDocuments((previousDocuments) =>
-      previousDocuments.map((document) =>
-        document.id === documentId
-          ? { ...document, reviewStatus }
-          : document,
-      ),
+  const handleDocumentReviewUpdate = async (
+  documentId: string,
+  reviewStatus: DocumentReviewStatus,
+) => {
+  try {
+    await api.put(`/documents/${documentId}/review`, {
+      reviewStatus,
+    })
+
+    const updatedDocuments = await fetchDocuments()
+    setDocuments(updatedDocuments)
+
+    alert('Document review status successfully updated!')
+  } catch (error) {
+    console.error('Document review update failed:', error)
+
+    alert(
+      'Unable to update document review status. Please check the backend server and try again.',
     )
   }
+}
 
   const openCaseDetails = (legalCase: LegalCase) => {
     setSelectedCase(legalCase)

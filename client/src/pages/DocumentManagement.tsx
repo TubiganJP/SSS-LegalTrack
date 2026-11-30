@@ -16,6 +16,9 @@ import type {
   DocumentCategory,
 } from '../types/legalDocument'
 import type { LegalCase } from '../types/legalCase'
+import api from '../services/api'
+import { fetchDocuments } from '../services/legalTrackApi'
+import DocumentFileActions from '../components/documents/DocumentFileActions'
 
 interface DocumentManagementProps {
   documents: LegalDocument[]
@@ -85,6 +88,7 @@ export default function DocumentManagement({
   const [description, setDescription] = useState('')
   const [keywords, setKeywords] = useState('')
   const [relatedCaseId, setRelatedCaseId] = useState('')
+  const [isUploading, setIsUploading] = useState(false)
 
   const filteredDocuments = documents.filter((document) => {
     const query = searchTerm.toLowerCase().trim()
@@ -103,7 +107,22 @@ export default function DocumentManagement({
 
     if (!file) return
 
-    const allowedExtensions = ['pdf', 'doc', 'docx']
+    const allowedExtensions = [
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'txt',
+]
+if (file.size > 10 * 1024 * 1024) {
+  alert('File size must not exceed 10 MB.')
+  event.target.value = ''
+  setSelectedFile(null)
+  return
+}
     const extension = file.name.split('.').pop()?.toLowerCase()
 
     if (!extension || !allowedExtensions.includes(extension)) {
@@ -125,55 +144,73 @@ export default function DocumentManagement({
     setKeywords('')
     setRelatedCaseId('')
   }
+  
+const handleUpload = async (
+  event: FormEvent<HTMLFormElement>,
+) => {
+  event.preventDefault()
 
-  const handleUpload = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  if (!selectedFile) {
+    alert('Please select a document file.')
+    return
+  }
 
-    if (!selectedFile) {
-      alert('Please select a document file.')
-      return
-    }
+  if (!title.trim() || !referenceNumber.trim()) {
+    alert('Please complete the required document information.')
+    return
+  }
 
-    if (!title.trim() || !referenceNumber.trim()) {
-      alert('Please complete the required document information.')
-      return
-    }
+  const formData = new FormData()
 
-    const extension = selectedFile.name
-      .split('.')
-      .pop()
-      ?.toUpperCase() ?? 'UNKNOWN'
-
-    const newDocument: LegalDocument = {
-      id: getNextDocumentId(documents),
-      title: title.trim(),
-      category,
-      referenceNumber: referenceNumber.trim(),
-      dateUploaded: getLocalDate(),
-      uploadedBy: 'Demo User',
-      description: description.trim(),
-      keywords: keywords
+  formData.append('file', selectedFile)
+  formData.append('id', getNextDocumentId(documents))
+  formData.append('title', title.trim())
+  formData.append('category', category)
+  formData.append('referenceNumber', referenceNumber.trim())
+  formData.append('dateUploaded', getLocalDate())
+  formData.append('uploadedBy', 'Demo User')
+  formData.append('description', description.trim())
+  formData.append(
+    'keywords',
+    JSON.stringify(
+      keywords
         .split(',')
         .map((keyword) => keyword.trim())
         .filter(Boolean),
-      ...(relatedCaseId ? { relatedCaseId } : {}),
-      fileName: selectedFile.name,
-      fileType: extension,
-      fileSize: getFileSize(selectedFile.size),
-      content:
-        'Document registered successfully. Actual document preview and text extraction will be implemented with backend file processing.',
-    }
+    ),
+  )
 
-    setDocuments((previousDocuments) => [
-      newDocument,
-      ...previousDocuments,
-    ])
+  if (relatedCaseId) {
+    formData.append('relatedCaseId', relatedCaseId)
+  }
+
+  try {
+    setIsUploading(true)
+
+    await api.post('/documents', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
+
+    const updatedDocuments = await fetchDocuments()
+    setDocuments(updatedDocuments)
 
     resetForm()
     setShowUploadForm(false)
 
-    alert('Document registered successfully!')
+    alert('Document and file uploaded successfully!')
+  } catch (error) {
+    console.error('Document upload failed:', error)
+
+    alert(
+      'Unable to upload the document. Please check the backend server and try again.',
+    )
+  } finally {
+    setIsUploading(false)
   }
+}
+
 
   const handleDelete = (documentId: string) => {
     const confirmed = window.confirm(
@@ -419,7 +456,7 @@ export default function DocumentManagement({
                   </span>
 
                   <span className="mt-1 text-xs text-gray-500">
-                    Supported formats: PDF, DOC, DOCX
+                    Supported formats: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT (Max 10 MB)
                   </span>
 
                   {selectedFile && (
@@ -430,7 +467,7 @@ export default function DocumentManagement({
 
                   <input
                     type="file"
-                    accept=".pdf,.doc,.docx"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
                     onChange={handleFileChange}
                     className="hidden"
                   />
@@ -561,13 +598,14 @@ export default function DocumentManagement({
                   Cancel
                 </button>
 
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-                >
-                  <Upload size={16} />
-                  Register Document
-                </button>
+               <button
+  type="submit"
+  disabled={isUploading}
+  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+>
+  <Upload size={16} />
+  {isUploading ? 'Uploading...' : 'Register Document'}
+</button>
               </div>
             </form>
           </div>
@@ -644,6 +682,16 @@ export default function DocumentManagement({
                   {selectedDocument.fileName}
                 </p>
               </div>
+              <div>
+  <p className="mb-2 text-xs font-medium text-gray-500">
+    Document File
+  </p>
+
+  <DocumentFileActions
+    documentId={selectedDocument.id}
+    fileName={selectedDocument.fileName}
+  />
+</div>
 
               <div>
                 <p className="text-xs text-gray-500">Description</p>
