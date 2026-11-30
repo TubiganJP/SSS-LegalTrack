@@ -72,13 +72,13 @@ const legalCase = await getCaseById(caseId)
   }
 }
 
+
 export const registerCase = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
   try {
     const {
-      id,
       title,
       type,
       assignedTo,
@@ -93,10 +93,10 @@ export const registerCase = async (
     } = req.body
 
     if (
-      !id ||
-      !title ||
-      !type ||
+      !title?.trim() ||
+      !type?.trim() ||
       !assignedTo ||
+      !dateFiled ||
       !Array.isArray(requirements)
     ) {
       res.status(400).json({
@@ -107,6 +107,7 @@ export const registerCase = async (
     }
 
     const validOffices = ['AO', 'Clerk', 'EDMD', 'Lawyer']
+
     const validRequirements = [
       'Application Form',
       'Supporting Documents',
@@ -137,9 +138,8 @@ export const registerCase = async (
     }
 
     const legalCase = await createCase({
-      id,
-      title,
-      type,
+      title: title.trim(),
+      type: type.trim(),
       assignedTo,
       status,
       dateFiled,
@@ -165,6 +165,7 @@ export const registerCase = async (
     })
   }
 }
+
 
 export const editCase = async (
   req: Request,

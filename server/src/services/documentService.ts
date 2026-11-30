@@ -151,3 +151,55 @@ export const createDocument = async (
 
   return createdDocument
 }
+
+export const updateDocumentReview = async (
+  documentId: string,
+  reviewStatus: DocumentReviewStatus,
+  reviewRemarks: string | null,
+): Promise<DocumentRecord | null> => {
+  const result = await pool.query(
+    `
+      UPDATE documents
+      SET
+        review_status = $2,
+        review_remarks = $3,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE document_id = $1
+      RETURNING document_id
+    `,
+    [documentId, reviewStatus, reviewRemarks],
+  )
+
+  if (result.rowCount === 0) {
+    return null
+  }
+
+  return getDocumentById(documentId)
+}
+
+export const searchDocuments = async (
+  searchTerm: string,
+  category?: DocumentCategory,
+  reviewStatus?: DocumentReviewStatus,
+): Promise<DocumentRecord[]> => {
+  const result = await pool.query<DocumentRecord>(
+    `
+      ${documentSelectQuery}
+      WHERE
+        (
+          $1 = ''
+          OR title ILIKE '%' || $1 || '%'
+          OR reference_number ILIKE '%' || $1 || '%'
+          OR COALESCE(description, '') ILIKE '%' || $1 || '%'
+          OR array_to_string(keywords, ' ') ILIKE '%' || $1 || '%'
+          OR COALESCE(extracted_text, '') ILIKE '%' || $1 || '%'
+        )
+        AND ($2::text IS NULL OR category = $2)
+        AND ($3::text IS NULL OR review_status = $3)
+      ORDER BY date_uploaded DESC, created_at DESC
+    `,
+    [searchTerm.trim(), category ?? null, reviewStatus ?? null],
+  )
+
+  return result.rows
+}

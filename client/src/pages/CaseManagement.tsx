@@ -21,6 +21,9 @@ import type {
   LegalDocument,
   DocumentReviewStatus,
 } from '../types/legalDocument'
+import api from '../services/api'
+import { fetchCases } from '../services/legalTrackApi'
+
 
 
 
@@ -92,111 +95,137 @@ export default function CaseManagement({
     useState<CaseStatus>('Pending')
   const [nextOffice, setNextOffice] = useState('AO')
   const [processingRemarks, setProcessingRemarks] = useState('')
+  const [savingRequirements, setSavingRequirements] = useState(false)
 
-  const handleRegisterCase = (
+  const handleRegisterCase = async (
     event: FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault()
 
-    const nextNumber =
-      Math.max(
-        ...cases.map((item) => {
-          return Number(item.id.split('-').pop()) || 0
-        }),
-        0,
-      ) + 1
+    try {
+      const payload = {
+        title: newCase.title.trim(),
+        type: newCase.type,
+        assignedTo: newCase.assignedTo,
+        dateFiled: newCase.dateFiled,
+        description: newCase.natureOfViolation.trim(),
+        employerName: newCase.employerName.trim(),
+        natureOfViolation: newCase.natureOfViolation.trim(),
+        requirements: newCase.requirements,
+        remarks: newCase.remarks.trim(),
+      }
 
-    const caseId = `LEG-${new Date().getFullYear()}-${String(
-      nextNumber,
-    ).padStart(4, '0')}`
+      // Save the case in PostgreSQL through the backend API.
+      await api.post('/cases', payload)
 
-    const formattedDate = new Date(
-      `${newCase.dateFiled}T00:00:00`,
-    ).toLocaleDateString('en-US', {
-      month: 'short',
-      day: '2-digit',
-      year: 'numeric',
-    })
+      // Reload the list so the UI uses the database-generated case ID.
+      const updatedCases = await fetchCases()
+      setCases(updatedCases)
 
-    const registeredCase: LegalCase = {
-      id: caseId,
-      title: newCase.title,
-      type: newCase.type,
-      assignedTo: newCase.assignedTo,
-      status: 'Pending',
-      dateFiled: formattedDate,
-      description: newCase.natureOfViolation,
-      employerName: newCase.employerName,
-      natureOfViolation: newCase.natureOfViolation,
-      requirements: [...newCase.requirements],
-      remarks: newCase.remarks,
-      history: [
-        {
-          id: crypto.randomUUID(),
-          status: 'Pending',
-          office: newCase.assignedTo,
-          date: new Date().toLocaleString(),
-          remarks:
-            'Case registered and awaiting initial processing.',
-        },
-      ],
+      setNewCase({
+        title: '',
+        type: 'Compliance',
+        employerName: '',
+        natureOfViolation: '',
+        assignedTo: 'AO',
+        dateFiled: new Date().toISOString().slice(0, 10),
+        requirements: [],
+        remarks: '',
+      })
+
+      setActiveFilter('All Cases')
+      setSearch('')
+      setShowRegistration(false)
+      alert('Case successfully registered!')
+    } catch (error) {
+      console.error('Case registration failed:', error)
+      alert(
+        'Unable to register case. Please check the backend server and try again.',
+      )
     }
-
-    setCases((previousCases) => [
-      registeredCase,
-      ...previousCases,
-    ])
-
-    setNewCase({
-      title: '',
-      type: 'Compliance',
-      employerName: '',
-      natureOfViolation: '',
-      assignedTo: 'AO',
-      dateFiled: new Date().toISOString().slice(0, 10),
-      requirements: [],
-      remarks: '',
-    })
-
-    setActiveFilter('All Cases')
-    setSearch('')
-    setShowRegistration(false)
   }
 
-  const handleStatusUpdate = () => {
+
+  const handleStatusUpdate = async () => {
     if (!selectedCase) return
 
-    const historyEntry: CaseHistory = {
-      id: crypto.randomUUID(),
-      status: nextStatus,
-      office: nextOffice,
-      date: new Date().toLocaleString(),
-      remarks:
-        processingRemarks.trim() || 'Case status updated.',
-    }
+    const remarks =
+      processingRemarks.trim() || 'Case status updated.'
 
-    const updatedCase: LegalCase = {
-      ...selectedCase,
-      status: nextStatus,
-      assignedTo: nextOffice,
-      remarks: historyEntry.remarks,
-      history: [
-        ...(selectedCase.history || []),
-        historyEntry,
-      ],
-    }
+    try {
+      await api.put(`/cases/${selectedCase.id}/status`, {
+        status: nextStatus,
+        assignedTo: nextOffice,
+        routingStage: selectedCase.routingStage ?? null,
+        remarks,
+      })
 
-    setCases((previousCases) =>
-      previousCases.map((item) =>
-        item.id === selectedCase.id ? updatedCase : item,
-      ),
+      // Reload cases and their processing history from PostgreSQL.
+      const updatedCases = await fetchCases()
+      setCases(updatedCases)
+
+      const refreshedCase = updatedCases.find(
+        (item) => item.id === selectedCase.id,
+      )
+
+      if (refreshedCase) {
+        setSelectedCase(refreshedCase)
+        setNextStatus(refreshedCase.status)
+        setNextOffice(refreshedCase.assignedTo)
+      }
+
+      setProcessingRemarks('')
+
+      alert('Case status successfully updated!')
+    } catch (error) {
+      console.error('Case status update failed:', error)
+
+      alert(
+        'Unable to update case status. Please check the backend server and try again.',
+      )
+    }
+  }
+  const handleRequirementsUpdate = async () => {
+  if (!selectedCase || savingRequirements) return
+
+  try {
+    setSavingRequirements(true)
+
+    const requirements = requirementOptions.map((name) => ({
+      name,
+      status: selectedCase.requirements?.includes(name)
+        ? 'Received'
+        : 'Missing',
+    }))
+
+    await api.put(`/cases/${selectedCase.id}/requirements`, {
+      requirements,
+    })
+
+    // Reload the latest requirements from PostgreSQL.
+    const updatedCases = await fetchCases()
+    setCases(updatedCases)
+
+    const refreshedCase = updatedCases.find(
+      (item) => item.id === selectedCase.id,
     )
 
-    setSelectedCase(updatedCase)
-    setNextStatus(updatedCase.status)
-    setNextOffice(updatedCase.assignedTo)
-    setProcessingRemarks('')
+    if (refreshedCase) {
+      setSelectedCase(refreshedCase)
+    }
+
+    alert('Requirements successfully updated!')
+  } catch (error) {
+    console.error('Requirements update failed:', error)
+
+    alert(
+      'Unable to update requirements. Please check the backend server and try again.',
+    )
+  } finally {
+    setSavingRequirements(false)
   }
+}
+
 
   const handleDocumentReviewUpdate = (
     documentId: string,
@@ -686,44 +715,75 @@ export default function CaseManagement({
                   )
                 })()}
               </div>
-
               {/* Requirements Checklist */}
-              <div className="border-t border-slate-100 pt-5">
-                <h3 className="text-sm font-semibold text-slate-800">
-                  Requirements Checklist
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Overview of received and outstanding requirements.
-                </p>
+<div className="border-t border-slate-100 pt-5">
+  <h3 className="text-sm font-semibold text-slate-800">
+    Requirements Checklist
+  </h3>
 
-                <div className="mt-3 space-y-2">
-                  {requirementOptions.map((requirement) => {
-                    const received =
-                      selectedCase.requirements?.includes(requirement) || false
+  <p className="mt-1 text-xs text-slate-500">
+    Mark requirements as received or missing, then save your changes.
+  </p>
 
-                    return (
-                      <div
-                        key={requirement}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3"
-                      >
-                        <span className="text-sm text-slate-700">
-                          {requirement}
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            received
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-red-50 text-red-700'
-                          }`}
-                        >
-                          {received ? 'Received' : 'Missing'}
-                        </span>
-                      </div>
+  <div className="mt-3 space-y-2">
+    {requirementOptions.map((requirement) => {
+      const received =
+        selectedCase.requirements?.includes(requirement) || false
+
+      return (
+        <label
+          key={requirement}
+          className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 transition hover:bg-slate-50"
+        >
+          <span className="flex items-center gap-3 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={received}
+              disabled={savingRequirements}
+              onChange={(event) => {
+                const updatedRequirements = event.target.checked
+                  ? [
+                      ...(selectedCase.requirements ?? []),
+                      requirement,
+                    ]
+                  : (selectedCase.requirements ?? []).filter(
+                      (item) => item !== requirement,
                     )
-                  })}
-                </div>
-              </div>
 
+                setSelectedCase({
+                  ...selectedCase,
+                  requirements: updatedRequirements,
+                })
+              }}
+              className="h-4 w-4 rounded border-slate-300 text-blue-900 focus:ring-blue-500"
+            />
+
+            {requirement}
+          </span>
+
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+              received
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-red-50 text-red-700'
+            }`}
+          >
+            {received ? 'Received' : 'Missing'}
+          </span>
+        </label>
+      )
+    })}
+  </div>
+
+  <button
+    type="button"
+    onClick={handleRequirementsUpdate}
+    disabled={savingRequirements}
+    className="mt-4 rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+  >
+    {savingRequirements ? 'Saving Requirements...' : 'Save Requirements'}
+  </button>
+</div>
               {selectedCase.remarks && (
                 <DetailItem
                   label="Latest Remarks"

@@ -4,6 +4,8 @@ import {
   getAllDocuments,
   getDocumentById,
   createDocument,
+  updateDocumentReview,
+  searchDocuments,
   type DocumentCategory,
   type DocumentReviewStatus,
 } from '../services/documentService.js'
@@ -224,6 +226,164 @@ export const registerDocument = async (
     res.status(500).json({
       success: false,
       message: 'Unable to register document.',
+    })
+  }
+}
+
+export const searchAllDocuments = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const searchTerm =
+      typeof req.query.q === 'string' ? req.query.q : ''
+
+    const category =
+      typeof req.query.category === 'string'
+        ? req.query.category
+        : undefined
+
+    const reviewStatus =
+      typeof req.query.reviewStatus === 'string'
+        ? req.query.reviewStatus
+        : undefined
+
+    const validCategories: DocumentCategory[] = [
+      'Memorandum',
+      'Legal Opinion',
+      'Circular',
+      'Case Document',
+      'Other',
+    ]
+
+    const validReviewStatuses: DocumentReviewStatus[] = [
+      'Submitted',
+      'For Review',
+      'For Correction',
+      'Verified',
+    ]
+
+    if (
+      category !== undefined &&
+      !validCategories.includes(category as DocumentCategory)
+    ) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid document category.',
+      })
+      return
+    }
+
+    if (
+      reviewStatus !== undefined &&
+      !validReviewStatuses.includes(
+        reviewStatus as DocumentReviewStatus,
+      )
+    ) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid document review status.',
+      })
+      return
+    }
+
+    const documents = await searchDocuments(
+      searchTerm,
+      category as DocumentCategory | undefined,
+      reviewStatus as DocumentReviewStatus | undefined,
+    )
+
+    res.status(200).json({
+      success: true,
+      count: documents.length,
+      data: documents,
+    })
+  } catch (error) {
+    console.error('Error searching documents:', error)
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to search documents.',
+    })
+  }
+}
+
+export const changeDocumentReview = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const documentId = Array.isArray(req.params.id)
+      ? req.params.id[0]
+      : req.params.id
+
+    const { reviewStatus, reviewRemarks } = req.body
+
+    const validReviewStatuses: DocumentReviewStatus[] = [
+      'Submitted',
+      'For Review',
+      'For Correction',
+      'Verified',
+    ]
+
+    if (!documentId) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid document ID.',
+      })
+      return
+    }
+
+    if (
+      typeof reviewStatus !== 'string' ||
+      !validReviewStatuses.includes(
+        reviewStatus as DocumentReviewStatus,
+      )
+    ) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid document review status.',
+      })
+      return
+    }
+
+    if (
+      reviewRemarks !== undefined &&
+      reviewRemarks !== null &&
+      typeof reviewRemarks !== 'string'
+    ) {
+      res.status(400).json({
+        success: false,
+        message: 'Review remarks must be a string or null.',
+      })
+      return
+    }
+
+    const document = await updateDocumentReview(
+      documentId,
+      reviewStatus as DocumentReviewStatus,
+      reviewRemarks ?? null,
+    )
+
+    if (!document) {
+      res.status(404).json({
+        success: false,
+        message: 'Document not found.',
+      })
+      return
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Document review updated successfully.',
+      data: document,
+    })
+  } catch (error) {
+    console.error('Error updating document review:', error)
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to update document review.',
     })
   }
 }

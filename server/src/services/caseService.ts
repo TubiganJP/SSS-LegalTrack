@@ -41,7 +41,6 @@ export interface CaseRecord {
 }
 
 export interface CreateCaseInput {
-  id: string
   title: string
   type: string
   assignedTo: CaseOffice
@@ -198,15 +197,47 @@ export const getCaseById = async (
   }
 }
 
+
 export const createCase = async (
   input: CreateCaseInput,
 ): Promise<CaseRecord> => {
   const client = await pool.connect()
 
+  let generatedCaseId = ''
+
   try {
     await client.query('BEGIN')
 
     const status = input.status ?? 'Pending'
+
+    // Generate the case ID using the filing year.
+    const year = input.dateFiled
+      ? input.dateFiled.slice(0, 4)
+      : new Date().getFullYear().toString()
+
+    const prefix = `LEG-${year}-`
+
+    // Prevent two simultaneous registrations from generating the same ID.
+    await client.query(
+      'SELECT pg_advisory_xact_lock(hashtext($1))',
+      [prefix],
+    )
+
+    const idResult = await client.query<{ next_number: number }>(
+      `
+        SELECT
+          COALESCE(
+            MAX(SUBSTRING(case_id FROM 11)::INTEGER),
+            0
+          ) + 1 AS next_number
+        FROM cases
+        WHERE case_id LIKE $1
+      `,
+      [`${prefix}%`],
+    )
+
+    const nextNumber = Number(idResult.rows[0].next_number)
+    generatedCaseId = `${prefix}${String(nextNumber).padStart(4, '0')}`
 
     await client.query(
       `
@@ -230,7 +261,7 @@ export const createCase = async (
         )
       `,
       [
-        input.id,
+        generatedCaseId,
         input.title,
         input.type,
         input.assignedTo,
@@ -255,7 +286,7 @@ export const createCase = async (
           VALUES ($1, $2, 'Missing')
           ON CONFLICT (case_id, requirement_name) DO NOTHING
         `,
-        [input.id, requirement],
+        [generatedCaseId, requirement],
       )
     }
 
@@ -270,7 +301,7 @@ export const createCase = async (
         VALUES ($1, $2, $3, $4)
       `,
       [
-        input.id,
+        generatedCaseId,
         status,
         input.assignedTo,
         'Case registered.',
@@ -285,7 +316,7 @@ export const createCase = async (
     client.release()
   }
 
-  const createdCase = await getCaseById(input.id)
+  const createdCase = await getCaseById(generatedCaseId)
 
   if (!createdCase) {
     throw new Error('Case was created but could not be retrieved.')
@@ -293,6 +324,7 @@ export const createCase = async (
 
   return createdCase
 }
+
 
 export const updateCase = async (
   caseId: string,
