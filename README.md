@@ -58,3 +58,5 @@ All demonstration records and documents will be fictional. No confidential infor
 ## Future Deployment
 
 The prototype is initially intended to run locally. Any future integration or deployment within SSS infrastructure would require appropriate authorization, security assessment, and coordination with the organization's IT personnel.
+
+John Patrick Tubigan 
