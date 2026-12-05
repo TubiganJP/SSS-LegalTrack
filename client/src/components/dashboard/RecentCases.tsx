@@ -1,7 +1,9 @@
 import type { LegalCase } from '../../types/legalCase'
 
+type RecentCase = Pick<LegalCase, 'id' | 'title' | 'type' | 'assignedTo' | 'status' | 'dateFiled'>
+
 interface RecentCasesProps {
-  cases: LegalCase[]
+  cases: RecentCase[]
   onViewAll: () => void
 }
 

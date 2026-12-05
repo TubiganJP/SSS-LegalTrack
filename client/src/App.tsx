@@ -14,6 +14,8 @@ import type { LegalDocument } from './types/legalDocument'
 import {
   fetchCases,
   fetchDocuments,
+  fetchDashboardSummary,
+  type DashboardSummary,
 } from './services/legalTrackApi'
 
 export type PageName =
@@ -32,6 +34,22 @@ function App() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [dashboardData, setDashboardData] = useState<DashboardSummary | null>(null)
+  const [dashboardLoading, setDashboardLoading] = useState(true)
+  const [dashboardError, setDashboardError] = useState('')
+
+  async function loadDashboard() {
+    try {
+      setDashboardLoading(true)
+      setDashboardError('')
+      setDashboardData(await fetchDashboardSummary())
+    } catch (err) {
+      console.error('Failed to load dashboard summary:', err)
+      setDashboardError('Unable to load dashboard data. Check that the backend server and PostgreSQL are running.')
+    } finally {
+      setDashboardLoading(false)
+    }
+  }
 
   useEffect(() => {
     let isMounted = true
@@ -66,6 +84,7 @@ function App() {
     }
 
     loadData()
+    void loadDashboard()
 
     return () => {
       isMounted = false
@@ -103,8 +122,10 @@ function App() {
         <>
           {currentPage === 'Dashboard' && (
             <Dashboard
-              cases={cases}
-              documents={documents}
+              summary={dashboardData}
+              loading={dashboardLoading}
+              error={dashboardError}
+              onRetry={() => void loadDashboard()}
               onNavigate={setCurrentPage}
             />
           )}

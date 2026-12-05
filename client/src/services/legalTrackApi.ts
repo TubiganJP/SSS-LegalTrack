@@ -18,6 +18,21 @@ interface ApiResponse<T> {
   data: T[]
 }
 
+export interface DashboardSummary {
+  totalCases: number
+  casesByStatus: Record<CaseStatus, number>
+  totalDocuments: number
+  documentsByReviewStatus: Record<DocumentReviewStatus, number>
+  recentCases: {
+    id: string
+    title: string
+    type: string
+    assignedTo: string
+    status: CaseStatus
+    dateFiled: string
+  }[]
+}
+
 interface ApiRequirement {
   id: string
   name: string
@@ -154,4 +169,14 @@ export async function fetchDocuments(): Promise<LegalDocument[]> {
   }
 
   return response.data.data.map(mapDocument)
+}
+
+export async function fetchDashboardSummary(): Promise<DashboardSummary> {
+  const response = await api.get<{ success: boolean; data: DashboardSummary }>('/dashboard')
+
+  if (!response.data.success) {
+    throw new Error('Unable to retrieve dashboard summary.')
+  }
+
+  return response.data.data
 }
