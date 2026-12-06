@@ -1,6 +1,8 @@
 import type { Request, Response, NextFunction } from 'express'
+import { timingSafeEqual } from 'node:crypto'
 import {
   ABSOLUTE_SESSION_LIFETIME_MS,
+  getFrontendOrigin,
   getSessionCookieName,
   IDLE_TIMEOUT_MS,
 } from '../config/session.js'
@@ -20,8 +22,10 @@ function clearSessionCookie(res: Response): void {
   })
 }
 
-function destroySession(req: Request, res: Response, next: NextFunction): void {
-  req.session.destroy((error) => {
+function invalidateSession(req: Request, res: Response, next: NextFunction): void {
+  // Regeneration deletes the old server-side session and leaves a fresh
+  // anonymous session available to routes such as GET /api/auth/csrf.
+  req.session.regenerate((error) => {
     clearSessionCookie(res)
     if (error) {
       console.error('Unable to destroy expired authentication session.')
@@ -49,14 +53,14 @@ export async function maintainSession(
     typeof authenticatedAt !== 'number' ||
     now - authenticatedAt >= ABSOLUTE_SESSION_LIFETIME_MS
   ) {
-    destroySession(req, res, next)
+    invalidateSession(req, res, next)
     return
   }
 
   try {
     const user = await getAuthenticatedUser(req.session.userId)
     if (!user) {
-      destroySession(req, res, next)
+      invalidateSession(req, res, next)
       return
     }
 
@@ -79,6 +83,44 @@ export function requireAuthenticatedUser(
 ): void {
   if (!req.authenticatedUser) {
     res.status(401).json({ success: false, message: 'Authentication required.' })
+    return
+  }
+
+  next()
+}
+
+export function requireCsrfToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const expectedToken = req.session?.csrfToken
+  const suppliedToken = req.get('X-CSRF-Token')
+
+  if (!expectedToken || !suppliedToken) {
+    res.status(403).json({ success: false, message: 'Invalid or missing CSRF token.' })
+    return
+  }
+
+  const expected = Buffer.from(expectedToken, 'utf8')
+  const supplied = Buffer.from(suppliedToken, 'utf8')
+  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+    res.status(403).json({ success: false, message: 'Invalid or missing CSRF token.' })
+    return
+  }
+
+  next()
+}
+
+export function requireTrustedOrigin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const origin = req.get('Origin')
+
+  if (!origin || origin !== getFrontendOrigin()) {
+    res.status(403).json({ success: false, message: 'Request origin is not allowed.' })
     return
   }
 
