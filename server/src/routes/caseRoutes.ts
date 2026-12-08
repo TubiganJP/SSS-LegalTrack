@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { requireAuthenticatedUser } from '../middleware/authMiddleware.js'
 import {
   fetchAllCases,
   fetchCaseById,
@@ -9,6 +10,8 @@ import {
 } from '../controllers/caseController.js'
 
 const router = Router()
+
+router.use(requireAuthenticatedUser)
 
 router.get('/', fetchAllCases)
 router.get('/:id', fetchCaseById)

@@ -1,5 +1,6 @@
 
 import { Router } from 'express'
+import { requireAuthenticatedUser } from '../middleware/authMiddleware.js'
 import multer from 'multer'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
@@ -14,6 +15,8 @@ import {
 } from '../controllers/documentController.js'
 
 const router = Router()
+
+router.use(requireAuthenticatedUser)
 
 const uploadDirectory = path.join(
   process.cwd(),

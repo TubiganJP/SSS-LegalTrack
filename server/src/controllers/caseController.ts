@@ -7,14 +7,38 @@ import {
   updateCase,
   updateCaseStatus,
   updateCaseRequirements,
+  CaseAuthorizationError,
+  CaseValidationError,
+  CaseNotFoundError,
 } from '../services/caseService.js'
 
+const sendCaseError = (res: Response, error: unknown, fallback: string): void => {
+  if (error instanceof CaseNotFoundError) {
+    res.status(404).json({ success: false, message: 'Case not found.' })
+    return
+  }
+  if (error instanceof CaseAuthorizationError) {
+    res.status(403).json({ success: false, message: error.message })
+    return
+  }
+  if (error instanceof CaseValidationError) {
+    res.status(400).json({ success: false, message: error.message })
+    return
+  }
+  console.error(fallback, error)
+  res.status(500).json({ success: false, message: fallback })
+}
+
 export const fetchAllCases = async (
-  _req: Request,
+  req: Request,
   res: Response,
 ): Promise<void> => {
   try {
-    const cases = await getAllCases()
+    if (!req.authenticatedUser) {
+      res.status(401).json({ success: false, message: 'Authentication required.' })
+      return
+    }
+    const cases = await getAllCases(req.authenticatedUser)
 
     res.status(200).json({
       success: true,
@@ -22,12 +46,7 @@ export const fetchAllCases = async (
       data: cases,
     })
   } catch (error) {
-    console.error('Error fetching cases:', error)
-
-    res.status(500).json({
-      success: false,
-      message: 'Unable to retrieve cases.',
-    })
+    sendCaseError(res, error, 'Unable to retrieve cases.')
   }
 }
 
@@ -48,7 +67,12 @@ if (!caseId) {
   return
 }
 
-const legalCase = await getCaseById(caseId)
+if (!req.authenticatedUser) {
+  res.status(401).json({ success: false, message: 'Authentication required.' })
+  return
+}
+
+const legalCase = await getCaseById(caseId, req.authenticatedUser)
 
     if (!legalCase) {
       res.status(404).json({
@@ -63,12 +87,7 @@ const legalCase = await getCaseById(caseId)
       data: legalCase,
     })
   } catch (error) {
-    console.error('Error fetching case:', error)
-
-    res.status(500).json({
-      success: false,
-      message: 'Unable to retrieve case.',
-    })
+    sendCaseError(res, error, 'Unable to retrieve case.')
   }
 }
 
@@ -123,6 +142,21 @@ export const registerCase = async (
       return
     }
 
+    if (!req.authenticatedUser) {
+      res.status(401).json({ success: false, message: 'Authentication required.' })
+      return
+    }
+
+    const assignedUserId = req.body.assignedUserId
+    if (
+      assignedUserId !== undefined && assignedUserId !== null &&
+      (!(typeof assignedUserId === 'string' || (typeof assignedUserId === 'number' && Number.isSafeInteger(assignedUserId))) ||
+        (typeof assignedUserId === 'string' && !/^\d+$/.test(assignedUserId)))
+    ) {
+      res.status(400).json({ success: false, message: 'Invalid assigned user.' })
+      return
+    }
+
     if (
       requirements.some(
         (requirement: unknown) =>
@@ -141,6 +175,7 @@ export const registerCase = async (
       title: title.trim(),
       type: type.trim(),
       assignedTo,
+      assignedUserId: assignedUserId == null ? null : String(assignedUserId),
       status,
       dateFiled,
       description,
@@ -149,7 +184,7 @@ export const registerCase = async (
       remarks,
       routingStage,
       requirements,
-    })
+    }, req.authenticatedUser)
 
     res.status(201).json({
       success: true,
@@ -157,12 +192,7 @@ export const registerCase = async (
       data: legalCase,
     })
   } catch (error) {
-    console.error('Error registering case:', error)
-
-    res.status(500).json({
-      success: false,
-      message: 'Unable to register case.',
-    })
+    sendCaseError(res, error, 'Unable to register case.')
   }
 }
 
@@ -210,6 +240,10 @@ export const editCase = async (
       return
     }
 
+    if (!req.authenticatedUser) {
+      res.status(401).json({ success: false, message: 'Authentication required.' })
+      return
+    }
     const legalCase = await updateCase(caseId, {
       title,
       type,
@@ -218,7 +252,7 @@ export const editCase = async (
       employerName,
       natureOfViolation,
       remarks,
-    })
+    }, req.authenticatedUser)
 
     if (!legalCase) {
       res.status(404).json({
@@ -234,12 +268,7 @@ export const editCase = async (
       data: legalCase,
     })
   } catch (error) {
-    console.error('Error updating case:', error)
-
-    res.status(500).json({
-      success: false,
-      message: 'Unable to update case.',
-    })
+    sendCaseError(res, error, 'Unable to update case.')
   }
 }
 
@@ -305,12 +334,16 @@ export const changeCaseStatus = async (
       return
     }
 
+    if (!req.authenticatedUser) {
+      res.status(401).json({ success: false, message: 'Authentication required.' })
+      return
+    }
     const legalCase = await updateCaseStatus(caseId, {
       status,
       assignedTo,
       routingStage,
       remarks,
-    })
+    }, req.authenticatedUser)
 
     if (!legalCase) {
       res.status(404).json({
@@ -326,12 +359,7 @@ export const changeCaseStatus = async (
       data: legalCase,
     })
   } catch (error) {
-    console.error('Error updating case status:', error)
-
-    res.status(500).json({
-      success: false,
-      message: 'Unable to update case status.',
-    })
+    sendCaseError(res, error, 'Unable to update case status.')
   }
 }
 
@@ -404,9 +432,14 @@ export const editCaseRequirements = async (
       return
     }
 
+    if (!req.authenticatedUser) {
+      res.status(401).json({ success: false, message: 'Authentication required.' })
+      return
+    }
     const legalCase = await updateCaseRequirements(
       caseId,
       requirements,
+      req.authenticatedUser,
     )
 
     if (!legalCase) {
@@ -423,12 +456,7 @@ export const editCaseRequirements = async (
       data: legalCase,
     })
   } catch (error) {
-    console.error('Error updating case requirements:', error)
-
-    res.status(500).json({
-      success: false,
-      message: 'Unable to update case requirements.',
-    })
+    sendCaseError(res, error, 'Unable to update case requirements.')
   }
 }
 
